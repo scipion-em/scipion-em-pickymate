@@ -30,6 +30,11 @@ def checkSameRows(tsId, embXyz, coordXyz):
                          f"coordinates row for row -- not the same picks in the same order.")
 
 
+def tsCoordinates(coords, tomo):
+    """One tomogram's coordinates in the set's own order: the order of the .temb rows."""
+    return [c.clone() for c in coords.iterCoordinates(tomo, orderBy='id')]  # iteration reuses one object
+
+
 class ProtPickyMateImportEmbeddings(EMProtocol):
     """Import TomoTwin embeddings (.temb, optional .tumap) computed outside Scipion,
     one file per tomogram named {tsId}.temb. With input coordinates, the files must
@@ -64,16 +69,21 @@ class ProtPickyMateImportEmbeddings(EMProtocol):
         pwutils.makePath(self._getExtraPath('tomotwin'))
         for tsId in self._getTsIds():
             temb, tumap = self._getInputFiles(tsId)
-            args = [self._getEmbFile(tsId, '.temb'), self._getExtraPath(f'{tsId}.json')]
-            pwutils.copyFile(temb, args[0])
+            pwutils.copyFile(temb, self._getEmbFile(tsId, '.temb'))
             if os.path.exists(tumap):
-                args.append(self._getEmbFile(tsId, '.tumap'))
-                pwutils.copyFile(tumap, args[-1])
-            self.runJob(Plugin.getProgram('python'), ' '.join([READ_TEMB] + args),
-                        env=Plugin.getEnviron())
+                pwutils.copyFile(tumap, self._getEmbFile(tsId, '.tumap'))
+            self._readEmbeddings(tsId)
+
+    def _readEmbeddings(self, tsId):
+        """Check this run's .temb (+ .tumap) as PickyMate will, and keep what the outputs need."""
+        args = [self._getEmbFile(tsId, '.temb'), self._getExtraPath(f'{tsId}.json')]
+        if os.path.exists(self._getEmbFile(tsId, '.tumap')):
+            args.append(self._getEmbFile(tsId, '.tumap'))
+        self.runJob(Plugin.getProgram('python'), ' '.join([READ_TEMB] + args),
+                    env=Plugin.getEnviron())
 
     def createOutputStep(self):
-        tomos = {t.getTsId(): t.clone() for t in self.inputTomograms.get()}
+        tomos = {t.getTsId(): t.clone() for t in self._getTomograms()}
         inCoords = self.inputCoordinates.get()
 
         coords = SetOfCoordinates3D.create(self._getPath())
@@ -94,7 +104,7 @@ class ProtPickyMateImportEmbeddings(EMProtocol):
             embeddings._dimensions.set(info['dimensions'])
 
             if inCoords is not None:
-                tsCoords = [c.clone() for c in inCoords.iterCoordinates(tomos[tsId], orderBy='id')]
+                tsCoords = tsCoordinates(inCoords, tomos[tsId])
                 checkSameRows(tsId, embXyz,
                               [c.getPosition(BOTTOM_LEFT_CORNER) for c in tsCoords])
             else:
@@ -118,10 +128,9 @@ class ProtPickyMateImportEmbeddings(EMProtocol):
         embeddings._coordinates.set(self)  # protocol + extended, so the link survives reloading
         embeddings._coordinates.setExtended(OUTPUT_COORDINATES)
         self._defineOutputs(**{OUTPUT_EMBEDDINGS: embeddings})
-        self._defineSourceRelation(self.inputTomograms, coords)
-        self._defineSourceRelation(self.inputTomograms, embeddings)
-        if inCoords is not None:
-            self._defineSourceRelation(self.inputCoordinates, coords)
+        for source in self._getSources():
+            self._defineSourceRelation(source, coords)
+            self._defineSourceRelation(source, embeddings)
 
     # --------------------------- INFO ----------------------------------------
     def _validate(self):
@@ -147,8 +156,14 @@ class ProtPickyMateImportEmbeddings(EMProtocol):
                 f'particles, TomoTwin {emb.getDimensions()}-d embeddings.']
 
     # --------------------------- UTILS ---------------------------------------
+    def _getTomograms(self):
+        return self.inputTomograms.get()
+
     def _getTsIds(self):
-        return [t.getTsId() for t in self.inputTomograms.get()]
+        return [t.getTsId() for t in self._getTomograms()]
+
+    def _getSources(self):
+        return [self.inputTomograms] + ([self.inputCoordinates] if self.inputCoordinates.get() is not None else [])
 
     def _getInputFiles(self, tsId):
         base = os.path.join(self.embeddingsDir.get(), tsId)
