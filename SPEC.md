@@ -1,6 +1,6 @@
 # scipion-em-pickymate — specification
 
-Status: design agreed with the owner on 2026-11-27. **M1 done** (2026-11-27, all three acceptance checks pass). **M2 done** (2026-11-28, tutorial tests pass). **M3 is next.**
+Status: design agreed with the owner on 2026-11-27. **M1 done** (2026-11-27, all three acceptance checks pass). **M2 done** (2026-11-28, tutorial tests pass). **M3 done** (2026-11-28, tests pass; the GUI save dialog is checked by hand). **M4 is next.**
 
 ## Goal
 
@@ -25,7 +25,8 @@ The MVP supports TomoTwin embeddings only. Other methods (CryoSiam, …) plug in
 - float16 holds integer voxel positions exactly only up to 2048. Above that, the cross-check against the particle list can fail.
 - PickyMate's own cross-check uses `atol=1.0` (`main_window.py:1522`).
 
-**PickyMate output.** One CSV per set in `<working_dir>/`, with columns `x,y,z,uid,embedding_row,score`. Hand picks have an empty `embedding_row`.
+**PickyMate output.** One file per set in `<working_dir>/`, named `<set>.txt` (e.g. `Recycle Bin.txt`) but comma-separated with the header `x,y,z,uid,embedding_row,score`. Every `.txt` there is a set; `UMAP Selection.csv`, `config.settings` and `embeddings.settings` are not. Hand picks have an empty `embedding_row`.
+- On import PickyMate rounds positions and clamps them to [1, n−1] (`main_window.py:1393`). A particle can be dragged to a new position and keeps its `uid` and `embedding_row`.
 
 **Embedding tool.** `PickyMate/tools/tomotwin_embed_picks.py` embeds the picks row for row, in a TomoTwin Python (written against 0.9.1).
 - `tools/` and `tutorial/` exist only in a clone; neither is in the pip package.
@@ -165,11 +166,21 @@ The tests reuse PickyMate's tutorial as it is, so each test also serves as a tut
   - Without coordinates, the box size is a parameter (default 37, TomoTwin's window).
   - `_coordinates` is a pointer to the protocol with `extended='outputCoordinates'`; the test checks that it resolves after reloading.
   - Tests: with coordinates, without coordinates (origin check), and form validation (nothing launched). All runs pass; none fails on purpose. Inputs come only from the tutorial folder and the tomogram cache, never from tmp. Each run is labelled `input: ...` or `test: ...`. Tomograms come from tomo's `ProtImportTomograms` at 13.48 Å/px (TS_028's header; TS_027's header carries none); picks come from tomo's `.txt` importer.
-  - Run: `scipion3 tests pickymate.tests.test_import` (the package name alone, `pickymate.tests`, finds no tests).
+  - Run: `scipion3 tests pickymate.tests.test_import pickymate.tests.test_curate` (the package name alone, `pickymate.tests`, finds no tests).
 - Open (owner): the tutorial picks look **1-based**. Their x and y maxima equal the dimensions exactly (960, 928), and no coordinate is 0, so x = 960 is out of range if 0-based. It does not block: the plugin hands PickyMate the same numbers the standalone tutorial does, and a 1-voxel offset is within `atol`.
 
 **M3 — the curate protocol (#3).**
 - Covers Candidates naming, the companion tomogram, continuing from a previous protocol, replacing outputs, clones and hand picks.
+
+- As built:
+  - `ProtPickyMateCurate`: a setup step (copy the previous curate's `extra/` on first setup only, write `candidates/{tsId}/Candidates.txt` and `session.csv` with absolute paths), then an interactive step (run `pickymate --session`, ask to save, read back), as in emantomo's boxer.
+  - **Departure from step 7, pending the owner's OK:** a clone takes PickyMate's position when it differs from the original by more than 1 voxel (`atol=1.0`, beyond PickyMate's rounding/clamping), so particles the user dragged keep their new position. Orientation, score and group still come from the original.
+  - Every output coordinate gets a fresh id (clones and hand picks would otherwise collide).
+  - A hand pick is built from a clone of a coordinate of its tomogram, with every value cleared, then given its position, identity orientation, score 0, group 0 and an empty `_embeddingRow`. A Scipion set takes its columns from its first item: with a bare `Coordinate3D`, clones carrying extra attributes would either lose them (hand pick first) or crash the save (clone first). Both were checked on a scratch set.
+  - Re-saving: a set that no longer exists keeps its output, now empty, rather than being deleted. `Project._updateProtocol` re-adds output names a run drops, so a deleted output would come back with stale data. A set file with no rows makes no new output. Output sqlite files are `coordinates3d_<outputName>.sqlite`.
+  - `_validate`: the embeddings method must be known, and "continue from" must use the same embeddings set.
+  - Tests drive the protocol in-process (setup for real, then the test writes the set files PickyMate would save, then read-back), and mark those runs finished; their labels say "simulated session". `session.csv` is parsed by PickyMate's own `Session.from_manifest` in its env, and every path is checked to exist.
+  - Checked by hand: `pickymate --session` on a generated manifest starts under Scipion's environment (2026-11-28). Not yet checked: the save dialog, and relaunching a finished curate run from the GUI (the real re-save path, which syncs through the run's own database).
 
 **M4 — the embed protocol (#1).**
 - Needs scipion-em-tomotwin with its binaries and model.

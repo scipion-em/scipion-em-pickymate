@@ -1,1 +1,2 @@
 from .protocol_import_embeddings import ProtPickyMateImportEmbeddings
+from .protocol_curate import ProtPickyMateCurate

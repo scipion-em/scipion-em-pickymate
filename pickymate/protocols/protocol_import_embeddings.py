@@ -76,7 +76,7 @@ class ProtPickyMateImportEmbeddings(EMProtocol):
         tomos = {t.getTsId(): t.clone() for t in self.inputTomograms.get()}
         inCoords = self.inputCoordinates.get()
 
-        coords = SetOfCoordinates3D.create(self._getPath(), template='coordinates%s.sqlite')
+        coords = SetOfCoordinates3D.create(self._getPath())
         if inCoords is not None:
             coords.copyInfo(inCoords)  # its own precedents: positions are stored relative to them
         else:
@@ -84,7 +84,7 @@ class ProtPickyMateImportEmbeddings(EMProtocol):
             coords.setSamplingRate(self.inputTomograms.get().getSamplingRate())
             coords.setBoxSize(self.boxSize.get())
 
-        embeddings = SetOfTomoEmbeddings.create(self._getPath(), template='embeddings%s.sqlite')
+        embeddings = SetOfTomoEmbeddings.create(self._getPath())
         embeddings._method.set('tomotwin')
 
         for tsId in self._getTsIds():

@@ -35,7 +35,8 @@ def getTomograms():
     return TOMO_DIR
 
 
-class TestImportEmbeddings(BaseTest):
+class TutorialBase(BaseTest):
+    """Tutorial tomograms and GapStop picks, imported with tomo's own importers."""
     @classmethod
     def setUpClass(cls):
         try:
@@ -55,6 +56,8 @@ class TestImportEmbeddings(BaseTest):
         cls.launchProtocol(prot)
         cls.picks = prot.outputCoordinates
 
+
+class TestImportEmbeddings(TutorialBase):
     def newImport(self, label, coordinates=None, folder=None):
         prot = self.newProtocol(ProtPickyMateImportEmbeddings, inputTomograms=self.tomograms,
                                 embeddingsDir=folder or tutorialPath('TomoTwin'),
