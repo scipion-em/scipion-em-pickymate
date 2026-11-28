@@ -23,8 +23,13 @@ PICKYMATE_HOME = /path/to/PickyMate
 PICKYMATE_ENV_ACTIVATION = conda activate my-pickymate-env
 ```
 
+The embed protocol also needs [scipion-em-tomotwin](https://github.com/scipion-em/scipion-em-tomotwin)
+with its binaries and model, and a GPU. Import and curate work without it.
+
 ## Test
 
+The embed test is skipped without scipion-em-tomotwin or a GPU.
+
 ```
-scipion3 tests pickymate.tests.test_import pickymate.tests.test_curate
+scipion3 tests pickymate.tests.test_import pickymate.tests.test_curate pickymate.tests.test_embed
 ```

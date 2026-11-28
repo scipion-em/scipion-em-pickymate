@@ -1,2 +1,3 @@
+from .protocol_embed_tomotwin import ProtPickyMateEmbedTomoTwin
 from .protocol_import_embeddings import ProtPickyMateImportEmbeddings
 from .protocol_curate import ProtPickyMateCurate

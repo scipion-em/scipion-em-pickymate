@@ -1,6 +1,6 @@
 # scipion-em-pickymate — specification
 
-Status: design agreed with the owner on 2026-11-27. **M1 done** (2026-11-27, all three acceptance checks pass). **M2 done** (2026-11-28, tutorial tests pass). **M3 done** (2026-11-28, tests pass; the GUI save dialog is checked by hand). **M4 is next.**
+Status: design agreed with the owner on 2026-11-27. **M1 done** (2026-11-27, all three acceptance checks pass). **M2 done** (2026-11-28, tutorial tests pass). **M3 done** (2026-11-28, tests pass; the GUI save dialog is checked by hand). **M4 built** (2026-11-29, all 6 tests pass incl. the GPU check, checked from the GUI by the owner; TomoTwin-UMAP branch untested on this Pascal GPU).
 
 ## Goal
 
@@ -72,7 +72,7 @@ Files stay in their native format in the producing protocol's `extra/`.
 **1. Embed (GPU).** For each tomogram:
 1. Write `extra/picks/{tsId}.txt` in the set's own order, with no sorting.
 2. Run `tomotwin_embed_picks.py -m <model> -v <tomo> -c picks/{tsId}.txt -o tomotwin/`.
-3. Run `tomotwin_tools.py umap -i tomotwin/{tsId}.temb -o tomotwin/`.
+3. Optional 2-D map, chosen in the form: umap-learn in PickyMate's env (default), or `tomotwin_tools.py umap -i tomotwin/{tsId}.temb -o tomotwin/`, or none.
 
 Both programs run through `tomotwin.Plugin.getProgram` and its model variable.
 
@@ -166,7 +166,7 @@ The tests reuse PickyMate's tutorial as it is, so each test also serves as a tut
   - Without coordinates, the box size is a parameter (default 37, TomoTwin's window).
   - `_coordinates` is a pointer to the protocol with `extended='outputCoordinates'`; the test checks that it resolves after reloading.
   - Tests: with coordinates, without coordinates (origin check), and form validation (nothing launched). All runs pass; none fails on purpose. Inputs come only from the tutorial folder and the tomogram cache, never from tmp. Each run is labelled `input: ...` or `test: ...`. Tomograms come from tomo's `ProtImportTomograms` at 13.48 Å/px (TS_028's header; TS_027's header carries none); picks come from tomo's `.txt` importer.
-  - Run: `scipion3 tests pickymate.tests.test_import pickymate.tests.test_curate` (the package name alone, `pickymate.tests`, finds no tests).
+  - Run: `scipion3 tests pickymate.tests.test_import pickymate.tests.test_curate pickymate.tests.test_embed` (the package name alone, `pickymate.tests`, finds no tests).
 - Open (owner): the tutorial picks look **1-based**. Their x and y maxima equal the dimensions exactly (960, 928), and no coordinate is 0, so x = 960 is out of range if 0-based. It does not block: the plugin hands PickyMate the same numbers the standalone tutorial does, and a 1-voxel offset is within `atol`.
 
 **M3 — the curate protocol (#3).**
@@ -185,6 +185,18 @@ The tests reuse PickyMate's tutorial as it is, so each test also serves as a tut
 **M4 — the embed protocol (#1).**
 - Needs scipion-em-tomotwin with its binaries and model.
 - GPU check: embedding the tutorial picks should reproduce the tutorial `.temb` within float16 tolerance.
+
+- As built:
+  - `ProtPickyMateEmbedTomoTwin` subclasses the import protocol and shares its output step: it embeds into `extra/tomotwin/`, then reads and checks the files with the same `read_temb.py`. The tomograms are the coordinates' precedents; only tomograms with picks are embedded.
+  - One step per tomogram: write `extra/picks/{tsId}.txt` (the set's own order, the order the cross-check uses), run PickyMate's `tools/tomotwin_embed_picks.py` in TomoTwin's env, make the 2-D map, read back. Outputs come in a last, non-GPU step.
+  - The single lazy TomoTwin import point is `tomotwinPlugin()` (`Domain.getPluginModule('tomotwin')`). `_validate` asks for scipion-em-tomotwin when it is missing, and for the model when its file is missing.
+  - Batch size is a parameter (default 128, TomoTwin's). On a 6 GB GPU 128 runs out of memory; 32 works.
+  - **UMAP, a choice in the form (owner's call, 2026-11-28):** umap-learn on the CPU (default), TomoTwin's `tomotwin_tools.py umap`, or none. TomoTwin's runs on cuML/cuDF 24.08, which needs a Volta or newer GPU (compute capability 7.0); the dev machine's GTX 1060 (6.1) can't run it, so that branch is untested. umap-learn is a declared PickyMate dependency; `pickymate/umap_temb.py` uses the settings of PickyMate's own session map (`boxer/umap_worker.py`: 15 neighbours, min_dist 0.1, no fixed seed) and writes a `.tumap` (X, Y, Z, umap_0, umap_1). Without a `.tumap`, PickyMate has no per-tomogram map, only its session-wide one.
+  - The tool clamps picks up to 2 px outside the volume only for cutting the box; the `.temb` keeps the original X/Y/Z, so the `atol=1.0` cross-check still holds.
+  - The tool's `.temb` has no `coord_index` column (the tutorial's has); PickyMate's loader and `read_temb.py` read both.
+  - GPU check (2026-11-28, GTX 1060, TS_027 by hand): same X/Y/Z row for row, largest value difference 0.0012, lowest cosine 0.999997. The test asserts cosine > 0.999 for both tomograms, with PickyMate's loader.
+  - Environment note: a shell `LD_LIBRARY_PATH` pointing at a system CUDA 11.4 breaks cupy in TomoTwin's env (wrong `libcublasLt`). Embedding is unaffected; TomoTwin's UMAP would fail with it set.
+  - Test `test_embed.py`: skipped without scipion-em-tomotwin, its model, or `nvidia-smi`. Batch size 32.
 
 ## Decisions (interview 2026-11-27)
 

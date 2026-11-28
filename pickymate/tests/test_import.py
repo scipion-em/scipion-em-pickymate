@@ -57,20 +57,8 @@ class TutorialBase(BaseTest):
         cls.picks = prot.outputCoordinates
 
 
-class TestImportEmbeddings(TutorialBase):
-    def newImport(self, label, coordinates=None, folder=None):
-        prot = self.newProtocol(ProtPickyMateImportEmbeddings, inputTomograms=self.tomograms,
-                                embeddingsDir=folder or tutorialPath('TomoTwin'),
-                                inputCoordinates=coordinates)
-        prot.setObjLabel(label)
-        return prot
-
-    def runImport(self, label, coordinates=None):
-        prot = self.newImport(label, coordinates)
-        self.launchProtocol(prot)
-        return self.proj.mapper.selectById(prot.getObjId())  # outputs as read back from the project
-
     def checkOutputs(self, prot):
+        """Shared by the import and embed tests: every tutorial pick has its embedding row."""
         emb, coords = prot.outputEmbeddings, prot.outputCoordinates
         self.assertEqual(emb.getMethod(), 'tomotwin')
         self.assertEqual(emb.getDimensions(), 32)
@@ -84,6 +72,20 @@ class TestImportEmbeddings(TutorialBase):
             self.assertEqual(rows[e.getTsId()], list(range(n)))
             self.assertTrue(os.path.exists(e.getFileName()) and os.path.exists(e.getUmapFileName()))
         return coords
+
+
+class TestImportEmbeddings(TutorialBase):
+    def newImport(self, label, coordinates=None, folder=None):
+        prot = self.newProtocol(ProtPickyMateImportEmbeddings, inputTomograms=self.tomograms,
+                                embeddingsDir=folder or tutorialPath('TomoTwin'),
+                                inputCoordinates=coordinates)
+        prot.setObjLabel(label)
+        return prot
+
+    def runImport(self, label, coordinates=None):
+        prot = self.newImport(label, coordinates)
+        self.launchProtocol(prot)
+        return self.proj.mapper.selectById(prot.getObjId())  # outputs as read back from the project
 
     def test_with_coordinates(self):
         prot = self.runImport('test: import embeddings with picks (cross-check vs .temb)', self.picks)
