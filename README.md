@@ -26,5 +26,5 @@ PICKYMATE_ENV_ACTIVATION = conda activate my-pickymate-env
 ## Test
 
 ```
-scipion3 tests pickymate.tests.test_install
+scipion3 tests pickymate.tests.test_import pickymate.tests.test_curate
 ```
