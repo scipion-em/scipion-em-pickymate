@@ -13,7 +13,7 @@ classifiers = [
     "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
     "Programming Language :: Python :: 3",
 ]
-dependencies = ["scipion-em", "scipion-pyworkflow"]
+dependencies = ["scipion-em", "scipion-pyworkflow", "scipion-em-tomo"]
 keywords = ["scipion", "cryoem", "cryoet", "tomography", "scipion-3.0"]
 
 [project.urls]
@@ -28,3 +28,6 @@ include = ["pickymate*"]
 
 [project.entry-points."pyworkflow.plugin"]
 pickymate = "pickymate"
+
+[tool.setuptools.package-data]
+"pickymate" = ["protocols.conf"]

@@ -1,6 +1,6 @@
 # scipion-em-pickymate — specification
 
-Status: design agreed with the owner on 2026-11-27. **M1 done** (2026-11-27, all three acceptance checks pass). **M2 is next.**
+Status: design agreed with the owner on 2026-11-27. **M1 done** (2026-11-27, all three acceptance checks pass). **M2 done** (2026-11-28, tutorial tests pass). **M3 is next.**
 
 ## Goal
 
@@ -16,7 +16,7 @@ The MVP supports TomoTwin embeddings only. Other methods (CryoSiam, …) plug in
 - The import columns are used only on a tomogram's first open; after that its `working_dir` is resumed.
 
 **Coordinates.**
-- PickyMate uses 0-based voxel indices from the volume corner: `data[z, y, x]` (`boxer/volume.py:71`). In Scipion this is `BOTTOM_LEFT_CORNER`, to be confirmed by a test in M2.
+- PickyMate uses 0-based voxel indices from the volume corner: `data[z, y, x]` (`boxer/volume.py:71`). In Scipion this is `BOTTOM_LEFT_CORNER` (confirmed in M2: stored value = index − dim/2 in Scipion's centred frame, and the `.temb` `tomogram_input_shape` reversed equals the tomogram's `getDim()`).
 - `embedding_row` is assigned 0..N-1 in the particle list's order (`boxer/main_window.py:1546`).
 - The import set is named after the particle-list file's base name (`main_window.py:1622`).
 
@@ -34,8 +34,9 @@ The MVP supports TomoTwin embeddings only. Other methods (CryoSiam, …) plug in
 **Scipion.** It has no embedding object; this plugin defines one.
 
 **This machine.**
-- Scipion 3.9.0 (pyworkflow 3.12.0, em 3.11.1).
-- `scipion-em-tomo` and `scipion-em-tomotwin` are cloned under `plugins/` but not installed.
+- Scipion v3.8.3 launcher (scipion-pyworkflow 3.11.7, scipion-em 3.11.1).
+- `scipion-em-tomo` 3.12.5 is installed (devel, from `plugins/`, 2026-11-28); `scipion-em-tomotwin` is cloned but not installed.
+- Scipion's Python (3.8) has **no pandas**, so it cannot unpickle a `.temb`; PickyMate's env (pandas 3.x) reads them instead.
 - It has a display and 2× RTX 4090 GPUs.
 
 ## Data model — `pickymate/objects.py`
@@ -143,7 +144,7 @@ The tests reuse PickyMate's tutorial as it is, so each test also serves as a tut
 - Acceptance:
   1. `scipion3 installp -p plugins/scipion-em-pickymate --devel` succeeds.
   2. `scipion3 installb pickymate` creates the env and the clone at `v0.1.0`.
-  3. A Scipion test runs `Plugin.getProgram("pickymate --help")` with exit status 0.
+  3. A Scipion test runs `Plugin.getProgram("pickymate --help")` with exit status 0. (Passed, then removed 2026-11-28: a test that needs the install to run cannot test the install. The M2+ tests exercise the env anyway.)
 - Prerequisites, owner: push tag `v0.1.0` to github.com/Image-Analysis-Hub/PickyMate (done).
 - Prerequisites, M2+: install `scipion-em-tomo` (devel, from `plugins/`) and add it to the dependencies.
 - As built:
@@ -155,6 +156,17 @@ The tests reuse PickyMate's tutorial as it is, so each test also serves as a tut
 **M2 — the data model and the import protocol (#2).**
 - Tutorial test: import TS_027/TS_028, with and without coordinates.
 - Confirm the origin convention.
+
+- As built:
+  - `pickymate/objects.py`: `TomoEmbeddings`, `SetOfTomoEmbeddings` as specified.
+  - `ProtPickyMateImportEmbeddings` reads `{tsId}.temb` (and `{tsId}.tumap` when present) from one folder and copies them to `extra/tomotwin/`.
+  - `.temb` files are read by `pickymate/read_temb.py`, run in PickyMate's env through `Plugin.getProgram('python')`. It uses PickyMate's own `boxer.embeddings_io` loaders and repeats PickyMate's `.tumap` checks (row count, coordinates within `atol=1.0`).
+  - With coordinates, the outputs are clones that keep the input set's precedents, sampling and box size. Every tomogram needs a `.temb`, and every coordinate's tomogram must be in the input; `_validate` names the ones that fail.
+  - Without coordinates, the box size is a parameter (default 37, TomoTwin's window).
+  - `_coordinates` is a pointer to the protocol with `extended='outputCoordinates'`; the test checks that it resolves after reloading.
+  - Tests: with coordinates, without coordinates (origin check), and form validation (nothing launched). All runs pass; none fails on purpose. Inputs come only from the tutorial folder and the tomogram cache, never from tmp. Each run is labelled `input: ...` or `test: ...`. Tomograms come from tomo's `ProtImportTomograms` at 13.48 Å/px (TS_028's header; TS_027's header carries none); picks come from tomo's `.txt` importer.
+  - Run: `scipion3 tests pickymate.tests.test_import` (the package name alone, `pickymate.tests`, finds no tests).
+- Open (owner): the tutorial picks look **1-based**. Their x and y maxima equal the dimensions exactly (960, 928), and no coordinate is 0, so x = 960 is out of range if 0-based. It does not block: the plugin hands PickyMate the same numbers the standalone tutorial does, and a 1-voxel offset is within `atol`.
 
 **M3 — the curate protocol (#3).**
 - Covers Candidates naming, the companion tomogram, continuing from a previous protocol, replacing outputs, clones and hand picks.
