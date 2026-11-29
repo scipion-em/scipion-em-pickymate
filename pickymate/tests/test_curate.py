@@ -89,6 +89,8 @@ class TestCurate(TutorialBase):
         pwutils.runJob(None, Plugin.getProgram('python'),
                        ['-c', CHECK_SESSION, os.path.abspath(prot._getExtraPath('session.csv'))],
                        env=Plugin.getEnviron())
+        with open(prot._getExtraPath('session.csv'), newline='') as f:  # relative: the project can move
+            self.assertFalse([v for row in csv.DictReader(f) for v in row.values() if os.path.isabs(v)])
         self.simulateSession(prot)
         prot = self.finish(prot)
         self.assertEqual(prot.outputConfirmed.getSize(), 1 + 10 + 5)

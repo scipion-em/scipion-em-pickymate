@@ -56,7 +56,8 @@ class ProtPickyMateImportEmbeddings(EMProtocol):
                       help='The picks the embeddings were computed from, in the same order. '
                            'They are cross-checked against the .temb positions and kept '
                            '(orientation, score, group). Leave empty to create coordinates '
-                           'from the .temb positions.')
+                           'from the .temb positions; the tomograms must then be the ones '
+                           'TomoTwin embedded (same size, checked when the .temb records it).')
         form.addParam('boxSize', params.IntParam, default=37, label='Box size (px)',
                       help='Used only without input coordinates. 37 is TomoTwin\'s window.')
 
@@ -108,6 +109,12 @@ class ProtPickyMateImportEmbeddings(EMProtocol):
                 checkSameRows(tsId, embXyz,
                               [c.getPosition(BOTTOM_LEFT_CORNER) for c in tsCoords])
             else:
+                # shape: (z, y, x) of the tomogram TomoTwin saw, when recorded; dim: None if unreadable
+                shape, dim = info['shape_zyx'], tomos[tsId].getDim()
+                if shape and dim and tuple(shape[::-1]) != dim:
+                    raise ValueError(f"{tsId}: the .temb was computed on a tomogram of {tuple(shape[::-1])} "
+                                     f"voxels (x, y, z), but the input one has {dim}. "
+                                     f"Choose the tomograms TomoTwin embedded (e.g. the same binning).")
                 tsCoords = []
                 for x, y, z in embXyz:
                     c = Coordinate3D()

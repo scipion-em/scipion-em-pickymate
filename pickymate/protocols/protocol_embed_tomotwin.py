@@ -44,7 +44,8 @@ class ProtPickyMateEmbedTomoTwin(ProtPickyMateImportEmbeddings):
                            'umap-learn: runs anywhere, in PickyMate\'s env.\n'
                            'TomoTwin: tomotwin_tools.py umap, on the GPU with cuML, which '
                            'needs a Volta or newer GPU (compute capability 7.0).\n'
-                           'none: PickyMate can still compute its session-wide map.')
+                           'none: PickyMate can still compute its session-wide map.\n'
+                           'A tomogram with fewer than 4 picks gets no map: UMAP fails on so few points.')
 
     def _insertAllSteps(self):
         for tsId in self._getTsIds():
@@ -57,8 +58,8 @@ class ProtPickyMateEmbedTomoTwin(ProtPickyMateImportEmbeddings):
         tomo = self._getTomograms()[{Tomogram.TS_ID_FIELD: tsId}]
         picks = self._getExtraPath('picks', f'{tsId}.txt')
         pwutils.makePath(os.path.dirname(picks))
-        np.savetxt(picks, [c.getPosition(BOTTOM_LEFT_CORNER)
-                           for c in tsCoordinates(self.inputCoordinates.get(), tomo)], fmt='%g')
+        xyz = [c.getPosition(BOTTOM_LEFT_CORNER) for c in tsCoordinates(self.inputCoordinates.get(), tomo)]
+        np.savetxt(picks, xyz, fmt='%g')
 
         outDir = self._getExtraPath('tomotwin')
         temb = self._getEmbFile(tsId, '.temb')  # the tool names it after the picks file
@@ -67,10 +68,13 @@ class ProtPickyMateEmbedTomoTwin(ProtPickyMateImportEmbeddings):
                     f"-m {tomotwin.getVar('TOMOTWIN_MODEL')} -v {tomo.getFileName()} "
                     f"-c {picks} -o {outDir} -b {self.batchSize.get()}",
                     env=tomotwin.getEnviron())
-        if self.umap.get() == UMAP_TOMOTWIN:
+        pwutils.cleanPath(self._getEmbFile(tsId, '.tumap'))  # a map from an earlier attempt of this run
+        # UMAP fails on so few points (umap-learn on 2, and on 3 before 0.6; cuML on 1 and 2)
+        umap = self.umap.get() if len(xyz) >= 4 else UMAP_NONE
+        if umap == UMAP_TOMOTWIN:
             self.runJob(tomotwin.getProgram('tomotwin_tools.py', useQueue=self.useQueue()),
                         f'umap -i {temb} -o {outDir}', env=tomotwin.getEnviron())
-        elif self.umap.get() == UMAP_LEARN:
+        elif umap == UMAP_LEARN:
             self.runJob(Plugin.getProgram('python'),
                         f"{UMAP_TEMB} {temb} {self._getEmbFile(tsId, '.tumap')}",
                         env=Plugin.getEnviron())

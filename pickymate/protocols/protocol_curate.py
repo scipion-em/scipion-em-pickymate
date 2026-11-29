@@ -88,8 +88,11 @@ class ProtPickyMateCurate(EMProtocol):
         with open(self._getSessionFile(), 'w', newline='') as f:
             writer = csv.DictWriter(f, SESSION_HEADER)
             writer.writeheader()
-            for row in rows:  # absolute paths, except working_dir which sits next to the manifest
-                writer.writerow({k: os.path.abspath(v) if v and k != 'working_dir' else v
+            # Paths inside the project relative to the manifest, as PickyMate resolves them, so a
+            # moved project still opens; outside ones stay absolute. working_dir is already relative.
+            for row in rows:
+                writer.writerow({k: os.path.relpath(v, self._getExtraPath())
+                                 if v and k != 'working_dir' and not os.path.isabs(v) else v
                                  for k, v in row.items()})
 
     def curateStep(self):
