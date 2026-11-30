@@ -22,7 +22,7 @@ MOVED_ROW, MOVE = 3, np.array([20.0, 0.0, 0.0])
 # Parsed by PickyMate itself, in its env: every path in the manifest must exist.
 CHECK_SESSION = """
 import os, sys
-from boxer.session import Session
+from pickymate.session import Session
 s = Session.from_manifest(sys.argv[1])
 assert s.names == ['TS_027', 'TS_028'], s.names
 for e in s.entries:

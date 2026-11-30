@@ -17,7 +17,7 @@ from pickymate.tests.test_import import TutorialBase, tutorialPath
 COMPARE = """
 import sys
 import numpy as np
-from boxer import embeddings_io
+from pickymate import embeddings_io
 ours, ref = (embeddings_io.load_tomotwin_embeddings(p) for p in sys.argv[1:3])
 assert np.array_equal(ours['coords_xyz'], ref['coords_xyz']), 'picks differ'
 a, b = (np.asarray(e['embeddings'], dtype=np.float64) for e in (ours, ref))
