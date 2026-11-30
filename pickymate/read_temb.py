@@ -11,7 +11,7 @@ import json
 import sys
 
 import numpy as np
-from boxer import embeddings_io
+from pickymate import embeddings_io  # PickyMate's package, from its own env
 
 
 def main(temb, outJson, tumap=None):

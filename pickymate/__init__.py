@@ -38,15 +38,19 @@ class Plugin(pwem.Plugin):
     @classmethod
     def defineBinaries(cls, env):
         # void.tgz: Scipion creates software/em/pickymate-<ver> empty and runs this inside it.
-        cmd = (f"git clone --depth 1 --branch v{PICKYMATE_VERSION} {PICKYMATE_URL} . && "
-               f"{cls.getCondaActivationCmd()} "
+        # The app comes from PyPI; tools/ (the TomoTwin embedding script) and tutorial/ (test
+        # data) are not in that package, so they come from the same release's GitHub archive.
+        top = f'PickyMate-{PICKYMATE_VERSION}'
+        cmd = (f"{cls.getCondaActivationCmd()} "
                f"conda create -y -n {PICKYMATE_ENV_NAME} python=3.12 pip && "
                f"conda activate {PICKYMATE_ENV_NAME} && "
-               f"pip install -e . && "
+               f"pip install pickymate=={PICKYMATE_VERSION} && "
+               f"wget -qO- {PICKYMATE_URL}/archive/refs/tags/v{PICKYMATE_VERSION}.tar.gz | "
+               f"tar xz --strip-components=1 {top}/tools {top}/tutorial && "
                f"touch pickymate_installed")
         env.addPackage('pickymate', version=PICKYMATE_VERSION,
                        tar='void.tgz',
                        commands=[(cmd, 'pickymate_installed')],
-                       neededProgs=['git'] + ([] if cls.getCondaActivationCmd() else ['conda']),
+                       neededProgs=['wget'] + ([] if cls.getCondaActivationCmd() else ['conda']),
                        default=True,
                        vars={'PATH': os.environ.get('PATH', '')})  # keep conda on PATH

@@ -16,8 +16,8 @@ The MVP supports TomoTwin embeddings only. Other methods (CryoSiam, …) plug in
 - The import columns are used only on a tomogram's first open; after that its `working_dir` is resumed.
 
 **Coordinates.**
-- PickyMate uses 0-based voxel indices from the volume corner: `data[z, y, x]` (`boxer/volume.py:71`). In Scipion this is `BOTTOM_LEFT_CORNER` (confirmed in M2: stored value = index − dim/2 in Scipion's centred frame, and the `.temb` `tomogram_input_shape` reversed equals the tomogram's `getDim()`).
-- `embedding_row` is assigned 0..N-1 in the particle list's order (`boxer/main_window.py:1546`).
+- PickyMate uses 0-based voxel indices from the volume corner: `data[z, y, x]` (`pickymate/volume.py:71`). In Scipion this is `BOTTOM_LEFT_CORNER` (confirmed in M2: stored value = index − dim/2 in Scipion's centred frame, and the `.temb` `tomogram_input_shape` reversed equals the tomogram's `getDim()`).
+- `embedding_row` is assigned 0..N-1 in the particle list's order (`pickymate/main_window.py:1546`).
 - The import set is named after the particle-list file's base name (`main_window.py:1622`).
 
 **`.temb` files.**
@@ -29,7 +29,7 @@ The MVP supports TomoTwin embeddings only. Other methods (CryoSiam, …) plug in
 - On import PickyMate rounds positions and clamps them to [1, n−1] (`main_window.py:1393`). A particle can be dragged to a new position and keeps its `uid` and `embedding_row`.
 
 **Embedding tool.** `PickyMate/tools/tomotwin_embed_picks.py` embeds the picks row for row, in a TomoTwin Python (written against 0.9.1).
-- `tools/` and `tutorial/` exist only in a clone; neither is in the pip package.
+- `tools/` and `tutorial/` exist only in the GitHub repo; neither is in the PyPI package `pickymate`.
 - No scipion-em-tomotwin protocol embeds picked coordinates.
 
 **Scipion.** It has no embedding object; this plugin defines one.
@@ -112,20 +112,20 @@ Both programs run through `tomotwin.Plugin.getProgram` and its model variable.
 
 ## Plugin and install
 
-- **Package.** `pickymate` (Scipion plugin), entry point `[project.entry-points."pyworkflow.plugin"] pickymate = "pickymate"`. There is no clash with PickyMate itself, whose modules are `boxer`/`tomo_boxer` and live in their own env.
+- **Package.** `pickymate` (Scipion plugin), entry point `[project.entry-points."pyworkflow.plugin"] pickymate = "pickymate"`. PickyMate's own package is also called `pickymate` (since 0.1.1; it was `boxer`), as with the tomotwin plugin and TomoTwin: the two never meet, because PickyMate runs in its own env with Scipion's `PYTHONPATH` removed, and the helper scripts' folder holds no `pickymate` package.
 - **Requirements.** `scipion-em`, `scipion-pyworkflow`, `scipion-em-tomo`.
 - **scipion-em-tomotwin is optional.**
   - It is imported in exactly one place, lazily, inside the embed protocol.
   - Without it, the embed protocol's `_validate` says "install scipion-em-tomotwin", and import and curate still work.
   - Making it a hard dependency later is a one-line change to the requirements.
 - **`defineBinaries`.**
-  - Package `pickymate`, version `0.1.0`, `tar='void.tgz'`.
-  - Command: `git clone` PickyMate at tag `v0.1.0` into `software/em/pickymate-0.1.0`, `conda create -n pickymate-0.1.0 python=3.12 pip`, then `pip install -e .`.
+  - Package `pickymate`, version `0.1.1`, `tar='void.tgz'`.
+  - Command: `conda create -n pickymate-0.1.1 python=3.12 pip`, then `pip install pickymate==0.1.1` from PyPI. `tools/` and `tutorial/` come from the same release's GitHub archive (tag `v0.1.1`) into `software/em/pickymate-0.1.1`. Needs `wget`, no longer `git`.
   - The command ends with a target file, as in scipion-em-tomotwin.
 - **Variables.**
-  - `PICKYMATE_ENV_ACTIVATION`, default `conda activate pickymate-0.1.0`.
-  - `PICKYMATE_HOME`, default `pickymate-0.1.0` under `software/em`. It locates `tools/` and `tutorial/`.
-  - Dev override: set both in `scipion.conf` to point at your own clone and env.
+  - `PICKYMATE_ENV_ACTIVATION`, default `conda activate pickymate-0.1.1`.
+  - `PICKYMATE_HOME`, default `pickymate-0.1.1` under `software/em`. It locates `tools/` and `tutorial/`.
+  - Dev override: set both in `scipion.conf` to point at your own clone (it has `tools/` and `tutorial/`) and env.
 - **Helpers.** `getActivationCmd()`, `getProgram(cmd)`, and `getEnviron()`, which drops `PYTHONPATH`.
 
 ## Tests = the tutorial
@@ -161,7 +161,7 @@ The tests reuse PickyMate's tutorial as it is, so each test also serves as a tut
 - As built:
   - `pickymate/objects.py`: `TomoEmbeddings`, `SetOfTomoEmbeddings` as specified.
   - `ProtPickyMateImportEmbeddings` reads `{tsId}.temb` (and `{tsId}.tumap` when present) from one folder and copies them to `extra/tomotwin/`.
-  - `.temb` files are read by `pickymate/read_temb.py`, run in PickyMate's env through `Plugin.getProgram('python')`. It uses PickyMate's own `boxer.embeddings_io` loaders and repeats PickyMate's `.tumap` checks (row count, coordinates within `atol=1.0`).
+  - `.temb` files are read by `pickymate/read_temb.py`, run in PickyMate's env through `Plugin.getProgram('python')`. It uses PickyMate's own `pickymate.embeddings_io` loaders and repeats PickyMate's `.tumap` checks (row count, coordinates within `atol=1.0`).
   - With coordinates, the outputs are clones that keep the input set's precedents, sampling and box size. Every tomogram needs a `.temb`, and every coordinate's tomogram must be in the input; `_validate` names the ones that fail.
   - Without coordinates, the box size is a parameter (default 37, TomoTwin's window).
   - Without coordinates, the `.temb`'s recorded tomogram shape (`tomogram_input_shape`, when present) must equal the input tomogram's dimensions, or the import stops. This catches the same tsIds at another binning. PickyMate itself only warns on this mismatch (`main_window.py` `_note_volume_shape`); the plugin stops because it creates the coordinates from the `.temb` positions on these tomograms, so they would land in the wrong places. The check is skipped when the shape isn't recorded or the tomogram can't be read. With coordinates, the outputs stay on the coordinates' own tomograms and the row-for-row check compares positions only, so a `.temb` embedded on another binning from unscaled picks is not detected.
@@ -193,7 +193,7 @@ The tests reuse PickyMate's tutorial as it is, so each test also serves as a tut
   - One step per tomogram: write `extra/picks/{tsId}.txt` (the set's own order, the order the cross-check uses), run PickyMate's `tools/tomotwin_embed_picks.py` in TomoTwin's env, make the 2-D map, read back. Outputs come in a last, non-GPU step.
   - The single lazy TomoTwin import point is `tomotwinPlugin()` (`Domain.getPluginModule('tomotwin')`). `_validate` asks for scipion-em-tomotwin when it is missing, and for the model when its file is missing.
   - Batch size is a parameter (default 128, TomoTwin's). On a 6 GB GPU 128 runs out of memory; 32 works.
-  - **UMAP, a choice in the form (owner's call, 2026-11-28):** umap-learn on the CPU (default), TomoTwin's `tomotwin_tools.py umap`, or none. TomoTwin's runs on cuML/cuDF 24.08, which needs a Volta or newer GPU (compute capability 7.0); the dev machine's GTX 1060 (6.1) can't run it, so that branch is untested. umap-learn is a declared PickyMate dependency; `pickymate/umap_temb.py` uses the settings of PickyMate's own session map (`boxer/umap_worker.py`: 15 neighbours, min_dist 0.1, no fixed seed) and writes a `.tumap` (X, Y, Z, umap_0, umap_1). Without a `.tumap`, PickyMate has no per-tomogram map, only its session-wide one. A tomogram with fewer than 4 picks gets no map, whichever option is chosen, because UMAP fails on so few points: umap-learn on 2, and on 3 before 0.6; cuML on 1 and 2. `embedStep` decides this from the pick count, after deleting any `.tumap` an earlier attempt of the same run left behind.
+  - **UMAP, a choice in the form (owner's call, 2026-11-28):** umap-learn on the CPU (default), TomoTwin's `tomotwin_tools.py umap`, or none. TomoTwin's runs on cuML/cuDF 24.08, which needs a Volta or newer GPU (compute capability 7.0); the dev machine's GTX 1060 (6.1) can't run it, so that branch is untested. umap-learn is a declared PickyMate dependency; `pickymate/umap_temb.py` uses the settings of PickyMate's own session map (`pickymate/umap_worker.py`: 15 neighbours, min_dist 0.1, no fixed seed) and writes a `.tumap` (X, Y, Z, umap_0, umap_1). Without a `.tumap`, PickyMate has no per-tomogram map, only its session-wide one. A tomogram with fewer than 4 picks gets no map, whichever option is chosen, because UMAP fails on so few points: umap-learn on 2, and on 3 before 0.6; cuML on 1 and 2. `embedStep` decides this from the pick count, after deleting any `.tumap` an earlier attempt of the same run left behind.
   - The tool clamps picks up to 2 px outside the volume only for cutting the box; the `.temb` keeps the original X/Y/Z, so the `atol=1.0` cross-check still holds.
   - The tool's `.temb` has no `coord_index` column (the tutorial's has); PickyMate's loader and `read_temb.py` read both.
   - GPU check (2026-11-28, GTX 1060, TS_027 by hand): same X/Y/Z row for row, largest value difference 0.0012, lowest cosine 0.999997. The test asserts cosine > 0.999 for both tomograms, with PickyMate's loader.
@@ -204,9 +204,9 @@ The tests reuse PickyMate's tutorial as it is, so each test also serves as a tut
 
 | Topic | Decision |
 |---|---|
-| Install source | git clone + `pip install -e .` (keeps `tools/`, `tutorial/`) |
+| Install source | PyPI `pickymate`; `tools/` and `tutorial/` from the release's GitHub archive (changed 2026-11-30; was git clone + `pip install -e .`) |
 | Env | dedicated `pickymate-<ver>`, python 3.12 |
-| Pin | tag `v0.1.0` (owner creates it) |
+| Pin | release `0.1.1` (PyPI and tag `v0.1.1`) |
 | Embeddings | computed by the plugin; also importable (needed for GPU-less dev and tests) |
 | Protocols | embed, import, curate |
 | Pick order | the set's own order |

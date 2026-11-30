@@ -4,14 +4,14 @@
 
 A 2-D UMAP of a TomoTwin .temb with umap-learn (CPU), written as the .tumap
 `tomotwin_tools.py umap` writes (X, Y, Z, umap_0, umap_1), for GPUs cuML can't
-use. Same settings as PickyMate's own session map (boxer/umap_worker.py).
+use. Same settings as PickyMate's own session map (pickymate/umap_worker.py).
 """
 import sys
 
 import numpy as np
 import pandas as pd
 import umap
-from boxer import embeddings_io
+from pickymate import embeddings_io  # PickyMate's package, from its own env
 
 
 def main(temb, tumap):
